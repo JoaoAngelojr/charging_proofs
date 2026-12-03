@@ -28,7 +28,7 @@ Written in Elixir in `test/charging_proofs/charging_laws_test.exs`:
 | `split_keeps_every_cent` | `operator + platform == amount`, both non-negative, for any amount and any fee from 0% to 100% | ✅ proved |
 | `split_buggy_keeps_every_cent` | the same law for a version with a planted bug | ❌ not provable (the law is false) |
 
-The laws hold for **every** input that satisfies `requires:`, not only for the values used in tests.
+The proven laws hold for **every** input that satisfies `requires:`, not only for the values used in tests.
 
 ## The planted bug
 
@@ -154,5 +154,5 @@ To try Lynx on your own code, add a laws file next to your unit tests (for examp
 ## Limits
 
 - Lynx is still early, and the author expects bugs and gaps.
-- It cannot prove anything that involves external systems, like a database or the network. It works best for pure, critical logic such as money calculations.
+- It cannot prove anything that involves external systems, like a database or the network. It only proves pure logic. A system that uses a database can still have its pure parts proven, like the money calculations in this project, which would live inside a normal Phoenix and Ecto app.
 - A proven law is only as good as the law itself. A weak law can be true while the code is still wrong, so the laws need careful review.
