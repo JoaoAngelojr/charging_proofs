@@ -76,11 +76,6 @@ defmodule ChargingProofs.ChargingLawsTest do
       """
   end
 
-  # Planted bug demo: an example test passes, but the law catches the bug.
-  test "split_buggy with round numbers passes even with the bug" do
-    assert split_buggy(10_000, 250) == {9_750, 250}
-  end
-
   laws "buggy split (planted bug)" do
     law split_buggy_keeps_every_cent(amount, fee_bps),
       requires:
@@ -89,6 +84,15 @@ defmodule ChargingProofs.ChargingLawsTest do
       expects: split_buggy_is_exact(amount, fee_bps),
       proof: ~LEAN"""
       """
+  end
+
+  # Planted bug demo: an example test passes, but the law catches the bug.
+  test "split_buggy with round numbers passes even with the bug" do
+    assert split_buggy(10_000, 250) == {9_750, 250}
+  end
+
+  test "split_buggy loses a cent at a 2.5% fee (counterexample found by the agent)" do
+    assert split_buggy(1_999, 250) == {1_949, 49}
   end
 
   defp split_is_exact(amount, fee_bps) do
