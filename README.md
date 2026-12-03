@@ -47,6 +47,22 @@ The correct `split/2` avoids it by computing the operator part as `amount - plat
 
 Because of this law, the laws test file always ends with one failure. This is on purpose.
 
+## Why not just a better test?
+
+For this bug, a unit test with `split(1_999, 250)` would be enough. But you only write that test if you already suspect that uneven values are a problem. Unit tests check the cases you thought of.
+
+| Approach | What it guarantees |
+|---|---|
+| Unit tests | the examples you wrote |
+| Property-based tests (for example, StreamData) | the property holds for hundreds or thousands of random inputs |
+| Proof (Lynx) | the property holds for **every** input that satisfies `requires:` |
+
+A property-based test would probably catch this bug too, and with much less effort. A proof is useful when a bug only happens with rare combinations of values that a random generator may not pick, and when the code was written by AI, because Lean checks the proof and there is no need to trust the agent.
+
+Proofs also have a cost: they must be updated when the code changes, and they only cover pure logic. For most code, unit tests plus property-based tests are enough. Proofs make sense for the most critical parts, like money calculations.
+
+Lynx laws are also plain Elixir functions, so the same law can be called from regular tests with random inputs, as a property-based test.
+
 ## How the proofs were written
 
 The proofs inside the `~LEAN` sigils were written by Claude Code, following the rules in `CLAUDE.md`: it could not change the laws (`requires:` and `expects:`), the code in `lib/`, `split_buggy`, or the unit tests, and it could not use `sorry`, `native_decide`, or new axioms.
