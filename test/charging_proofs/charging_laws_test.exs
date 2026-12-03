@@ -11,6 +11,18 @@ defmodule ChargingProofs.ChargingLawsTest do
         is_integer(Charging.session_amount(energy_wh, price)) and
           Charging.session_amount(energy_wh, price) >= 0,
       proof: ~LEAN"""
+      obtain ⟨e, rfl⟩ : ∃ e, energy_wh = .integer e := by
+        cases energy_wh <;> simp [«amount_is_non_negative:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      obtain ⟨p, rfl⟩ : ∃ p, price = .integer p := by
+        cases price <;> simp [«amount_is_non_negative:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      simp [«amount_is_non_negative:requires/2», Erlang.erlang.«is_integer/1»] at requires
+      have product : 0 ≤ e * p := Int.mul_nonneg (by omega) (by omega)
+      have amount : 0 ≤ e * p / 1000 := Int.ediv_nonneg product (by decide)
+      simp [«amount_is_non_negative:ensures/2»,
+        Elixir.ChargingProofs.Charging.«session_amount/2»,
+        Erlang.erlang.«is_integer/1», product, amount]
       """
 
     law more_energy_never_costs_less(e1, e2, price),
@@ -19,6 +31,24 @@ defmodule ChargingProofs.ChargingLawsTest do
           e1 >= 0 and e1 <= e2 and price >= 0,
       expects: Charging.session_amount(e1, price) <= Charging.session_amount(e2, price),
       proof: ~LEAN"""
+      obtain ⟨a, rfl⟩ : ∃ a, e1 = .integer a := by
+        cases e1 <;> simp [«more_energy_never_costs_less:requires/3»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      obtain ⟨b, rfl⟩ : ∃ b, e2 = .integer b := by
+        cases e2 <;> simp [«more_energy_never_costs_less:requires/3»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      obtain ⟨p, rfl⟩ : ∃ p, price = .integer p := by
+        cases price <;> simp [«more_energy_never_costs_less:requires/3»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      simp [«more_energy_never_costs_less:requires/3», Erlang.erlang.«is_integer/1»] at requires
+      have hab : a ≤ b := by omega
+      have hp : 0 ≤ p := by omega
+      have pa : 0 ≤ a * p := Int.mul_nonneg (by omega) hp
+      have pb : 0 ≤ b * p := Int.mul_nonneg (by omega) hp
+      have mono : a * p / 1000 ≤ b * p / 1000 :=
+        Int.ediv_le_ediv (by decide) (Int.mul_le_mul_of_nonneg_right hab hp)
+      simp [«more_energy_never_costs_less:ensures/3»,
+        Elixir.ChargingProofs.Charging.«session_amount/2», pa, pb, mono]
       """
 
     law split_keeps_every_cent(amount, fee_bps),
@@ -27,6 +57,22 @@ defmodule ChargingProofs.ChargingLawsTest do
           is_integer(fee_bps) and fee_bps >= 0 and fee_bps <= 10_000,
       expects: split_is_exact(amount, fee_bps),
       proof: ~LEAN"""
+      obtain ⟨a, rfl⟩ : ∃ a, amount = .integer a := by
+        cases amount <;> simp [«split_keeps_every_cent:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      obtain ⟨f, rfl⟩ : ∃ f, fee_bps = .integer f := by
+        cases fee_bps <;> simp [«split_keeps_every_cent:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      simp [«split_keeps_every_cent:requires/2», Erlang.erlang.«is_integer/1»] at requires
+      have ha : 0 ≤ a := by omega
+      have hf : f ≤ 10000 := by omega
+      have product : 0 ≤ a * f := Int.mul_nonneg ha (by omega)
+      -- The fee is at most 100%, so the platform never takes more than the amount.
+      have bound : a * f ≤ a * 10000 := Int.mul_le_mul_of_nonneg_left hf ha
+      have platform : 0 ≤ a * f / 10000 := Int.ediv_nonneg product (by decide)
+      have operator : a * f / 10000 ≤ a := by omega
+      simp [«split_keeps_every_cent:ensures/2», «split_is_exact/2»,
+        Elixir.ChargingProofs.Charging.«split/2», product, platform, operator]
       """
   end
 
