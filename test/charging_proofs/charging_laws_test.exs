@@ -74,6 +74,28 @@ defmodule ChargingProofs.ChargingLawsTest do
       simp [«split_keeps_every_cent:ensures/2», «split_is_exact/2»,
         Elixir.ChargingProofs.Charging.«split/2», product, platform, operator]
       """
+
+    law split_platform_gets_exact_fee(amount, fee_bps),
+      requires:
+        is_integer(amount) and amount >= 0 and
+          is_integer(fee_bps) and fee_bps >= 0 and fee_bps <= 10_000,
+      expects: platform_gets_exact_fee(amount, fee_bps),
+      proof: ~LEAN"""
+      obtain ⟨a, rfl⟩ : ∃ a, amount = .integer a := by
+        cases amount <;> simp [«split_platform_gets_exact_fee:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      obtain ⟨f, rfl⟩ : ∃ f, fee_bps = .integer f := by
+        cases fee_bps <;> simp [«split_platform_gets_exact_fee:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      simp [«split_platform_gets_exact_fee:requires/2», Erlang.erlang.«is_integer/1»] at requires
+      -- With a non-negative product, Erlang's div (truncation) is the same as rounding down.
+      have product : 0 ≤ a * f := Int.mul_nonneg (by omega) (by omega)
+      -- Rounding down puts the platform's share in the window of the exact fee.
+      have lower : a * f / 10000 * 10000 ≤ a * f := by omega
+      have upper : a * f < (a * f / 10000 + 1) * 10000 := by omega
+      simp [«split_platform_gets_exact_fee:ensures/2», «platform_gets_exact_fee/2»,
+        Elixir.ChargingProofs.Charging.«split/2», product, lower, upper]
+      """
   end
 
   laws "buggy split (planted bug)" do
@@ -83,6 +105,29 @@ defmodule ChargingProofs.ChargingLawsTest do
           is_integer(fee_bps) and fee_bps >= 0 and fee_bps <= 10_000,
       expects: split_buggy_is_exact(amount, fee_bps),
       proof: ~LEAN"""
+      """
+
+    law split_buggy_platform_gets_exact_fee(amount, fee_bps),
+      requires:
+        is_integer(amount) and amount >= 0 and
+          is_integer(fee_bps) and fee_bps >= 0 and fee_bps <= 10_000,
+      expects: buggy_platform_gets_exact_fee(amount, fee_bps),
+      proof: ~LEAN"""
+      obtain ⟨a, rfl⟩ : ∃ a, amount = .integer a := by
+        cases amount <;> simp [«split_buggy_platform_gets_exact_fee:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      obtain ⟨f, rfl⟩ : ∃ f, fee_bps = .integer f := by
+        cases fee_bps <;> simp [«split_buggy_platform_gets_exact_fee:requires/2»,
+          Erlang.erlang.«is_integer/1»] at requires ⊢
+      simp [«split_buggy_platform_gets_exact_fee:requires/2»,
+        Erlang.erlang.«is_integer/1»] at requires
+      -- split_buggy computes the platform's share exactly like split: div(amount * fee_bps, 10_000).
+      -- The bug is only on the operator's side, which this law does not look at.
+      have product : 0 ≤ a * f := Int.mul_nonneg (by omega) (by omega)
+      have lower : a * f / 10000 * 10000 ≤ a * f := by omega
+      have upper : a * f < (a * f / 10000 + 1) * 10000 := by omega
+      simp [«split_buggy_platform_gets_exact_fee:ensures/2», «buggy_platform_gets_exact_fee/2»,
+        «split_buggy/2», product, lower, upper]
       """
   end
 
@@ -100,6 +145,12 @@ defmodule ChargingProofs.ChargingLawsTest do
     operator + platform === amount and operator >= 0 and platform >= 0
   end
 
+  # The platform gets the fee rounded down; the rounded cent stays with the operator.
+  defp platform_gets_exact_fee(amount, fee_bps) do
+    {_operator, platform} = Charging.split(amount, fee_bps)
+    platform * 10_000 <= amount * fee_bps and amount * fee_bps < (platform + 1) * 10_000
+  end
+
   # A buggy version of Charging.split/2, planted on purpose:
   # it rounds both sides separately, so a cent can be lost.
   defp split_buggy(amount, fee_bps) do
@@ -111,5 +162,10 @@ defmodule ChargingProofs.ChargingLawsTest do
   defp split_buggy_is_exact(amount, fee_bps) do
     {operator, platform} = split_buggy(amount, fee_bps)
     operator + platform === amount and operator >= 0 and platform >= 0
+  end
+
+  defp buggy_platform_gets_exact_fee(amount, fee_bps) do
+    {_operator, platform} = split_buggy(amount, fee_bps)
+    platform * 10_000 <= amount * fee_bps and amount * fee_bps < (platform + 1) * 10_000
   end
 end
